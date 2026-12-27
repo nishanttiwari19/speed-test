@@ -1,10 +1,12 @@
-const CACHE_NAME = "speed-test-v1";
+const CACHE_NAME = "speed-test-v2";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/style.css",
   "/app.js",
   "/favicon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
   "/manifest.json",
 ];
 
