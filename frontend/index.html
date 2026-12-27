@@ -11,6 +11,23 @@
 
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="apple-touch-icon" href="favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Speed Test" />
+
+  <!-- Apply saved theme before first paint to prevent flash -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("speedtest_theme");
+        if (t !== "dark" && t !== "light") t = "dark";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,6 +55,23 @@
         <button class="nav__link" type="button" data-view-target="results">RESULTS</button>
         <button class="nav__link" type="button" data-view-target="settings">SETTINGS</button>
         <button class="nav__link" type="button" data-view-target="map">NETWORK MAP</button>
+        <button
+          id="themeToggleBtn"
+          class="theme-toggle"
+          type="button"
+          aria-label="Switch to Light Mode"
+          title="Switch to Light Mode"
+        >
+          <!-- Sun icon shown in Dark Mode (click to switch to Light) -->
+          <svg class="theme-toggle__icon theme-toggle__icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <!-- Moon icon shown in Light Mode (click to switch to Dark) -->
+          <svg class="theme-toggle__icon theme-toggle__icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+          </svg>
+        </button>
       </nav>
     </header>
 
@@ -113,6 +147,12 @@
             <button id="pinMapBtn" class="text-action" type="button">Pin to Network Map</button>
             <span class="text-action__dot" aria-hidden="true">·</span>
             <button id="viewResultsQuickBtn" class="text-action" type="button">View History</button>
+          </div>
+
+          <!-- Shareable Result Card Actions (revealed when test completes) -->
+          <div id="share-actions" class="share-actions" style="display: none;">
+            <button id="copy-result-btn" class="share-btn" type="button">📋 Copy Result</button>
+            <button id="download-card-btn" class="share-btn share-btn--primary" type="button">🖼️ Download Card (PNG)</button>
           </div>
         </div>
 
@@ -244,6 +284,17 @@
       <div class="settings-list">
         <div class="setting-row">
           <div>
+            <div class="setting-row__title">Appearance Theme</div>
+            <div class="setting-row__desc">Switch between deep navy Dark Mode and crisp Light Mode</div>
+          </div>
+          <div class="segmented" role="group" aria-label="Theme mode">
+            <button type="button" class="seg-btn is-active" data-theme-option="dark">Dark</button>
+            <button type="button" class="seg-btn" data-theme-option="light">Light</button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div>
             <div class="setting-row__title">Download Payload Size</div>
             <div class="setting-row__desc">Larger payloads give steadier readings on high-speed fiber</div>
           </div>
@@ -352,6 +403,133 @@
         <div id="networkMap" aria-label="Interactive network dead-zone map"></div>
       </div>
     </section>
+  </div>
+
+  <!-- Ookla-style Flat Multi-Column Footer -->
+  <footer class="site-footer" aria-label="Site footer">
+    <div class="site-footer__inner">
+      <div class="site-footer__grid">
+        <div class="footer-col">
+          <h3 class="footer-col__title">SPEED TEST</h3>
+          <ul class="footer-col__list">
+            <li><button type="button" class="footer-link" data-footer-view="test">Run Speed Test</button></li>
+            <li><button type="button" class="footer-link" data-footer-view="results">Results History</button></li>
+            <li><button type="button" class="footer-link" data-footer-view="map">Network Dead-Zone Map</button></li>
+            <li><button type="button" class="footer-link" data-footer-view="settings">Test Settings</button></li>
+            <li><button type="button" class="footer-link" id="footerEdgeBtn">Cloudflare Edge Network</button></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3 class="footer-col__title">PROJECTS</h3>
+          <ul class="footer-col__list">
+            <li><a class="footer-link" href="https://speed-test-frontend.vercel.app/">Speed Test Web</a></li>
+            <li><button type="button" class="footer-link" data-info-modal="accuracy">How Accuracy Works</button></li>
+            <li><a class="footer-link" href="https://github.com/nishanttiwari19/speed-test" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3 class="footer-col__title">RESOURCES</h3>
+          <ul class="footer-col__list">
+            <li><button type="button" class="footer-link" data-open-privacy="true">Privacy Policy</button></li>
+            <li><button type="button" class="footer-link" data-info-modal="terms">Terms of Use</button></li>
+            <li><button type="button" class="footer-link" data-info-modal="status">Network Status</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="site-footer__bottom">
+        <p class="site-footer__copy">© 2026 Speed Test by Nishant Tiwari. Powered by Cloudflare Edge Network.</p>
+        <nav class="site-footer__legal" aria-label="Footer links">
+          <button type="button" class="footer-link" data-open-privacy="true">Privacy Policy</button>
+          <span class="footer-sep" aria-hidden="true">·</span>
+          <button type="button" class="footer-link" data-info-modal="terms">Terms of Use</button>
+          <span class="footer-sep" aria-hidden="true">·</span>
+          <a class="footer-link" href="https://github.com/nishanttiwari19/speed-test" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <span class="footer-sep" aria-hidden="true">·</span>
+          <button type="button" class="footer-link" data-info-modal="status">Network Status</button>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightweight Info Modal (Accuracy / Privacy / Terms / Status) -->
+  <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle" hidden>
+    <div class="modal modal--info">
+      <div class="modal__head">
+        <h2 id="infoModalTitle" class="modal__title">Information</h2>
+        <button id="closeInfoModalBtn" class="status-line__close" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="infoModalBody" class="info-modal__body"></div>
+      <div class="modal__actions">
+        <button id="infoModalActionBtn" type="button" class="flat-btn flat-btn--muted" hidden>Recheck Status</button>
+        <button id="doneInfoModalBtn" type="button" class="flat-btn flat-btn--accent">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Privacy Policy Modal -->
+  <div id="privacy-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="privacyModalTitle" hidden>
+    <div class="privacy-modal">
+      <div class="privacy-modal__head">
+        <div>
+          <h2 id="privacyModalTitle" class="privacy-modal__title">Privacy Policy</h2>
+          <p class="privacy-modal__meta">
+            Effective Date: December 27, 2026 | Developer: Nishant Tiwari |
+            <a href="https://speed-test-frontend.vercel.app/" target="_blank" rel="noopener noreferrer">https://speed-test-frontend.vercel.app/</a>
+          </p>
+        </div>
+        <button id="closePrivacyModalBtn" class="privacy-modal__close" type="button" aria-label="Close Privacy Policy">×</button>
+      </div>
+
+      <div class="privacy-modal__body">
+        <section class="privacy-section">
+          <h3>Section 1 — Information We Collect</h3>
+          <p>
+            Speed Test is a frontend-only utility application. No account registration or central database is used.
+            Test metrics (download, upload, ping, jitter) are calculated in your browser. Past results, settings, and
+            Network Dead-Zone Map pins are stored locally in <code>localStorage</code> and stay on your device.
+            Optional Geolocation is requested only if you click "My Location" or "Pin Last Test" and is never stored on any server.
+          </p>
+        </section>
+
+        <section class="privacy-section">
+          <h3>Section 2 — Third-Party Services</h3>
+          <ul>
+            <li><strong>Cloudflare Edge Network (<code>speed.cloudflare.com</code>):</strong> Processes speed test requests and your IP address as part of standard internet routing.</li>
+            <li><strong>OpenStreetMap (<code>tile.openstreetmap.org</code>):</strong> Serves map tiles for the Network Dead-Zone Map.</li>
+            <li><strong>Vercel:</strong> Hosts the static website and may collect standard anonymized server logs.</li>
+          </ul>
+        </section>
+
+        <section class="privacy-section">
+          <h3>Section 3 — Cookies &amp; Tracking</h3>
+          <p>
+            No advertising trackers or third-party analytics cookies are used. Only essential browser <code>localStorage</code> is used.
+          </p>
+        </section>
+
+        <section class="privacy-section">
+          <h3>Section 4 — Data Control &amp; Deletion</h3>
+          <p>
+            You can delete your saved results and pins anytime from the Results section or by clearing your browser's site data.
+          </p>
+        </section>
+
+        <section class="privacy-section">
+          <h3>Section 5 — Changes &amp; Contact</h3>
+          <p>
+            Updates will be reflected here with a revised effective date. Questions can be raised via
+            <a href="https://github.com/nishanttiwari19/speed-test" target="_blank" rel="noopener noreferrer">https://github.com/nishanttiwari19/speed-test</a>.
+          </p>
+        </section>
+      </div>
+
+      <div class="privacy-modal__foot">
+        <button id="donePrivacyModalBtn" type="button" class="flat-btn flat-btn--accent">Close</button>
+      </div>
+    </div>
   </div>
 
   <!-- Minimal Flat Pin-to-Map Modal -->

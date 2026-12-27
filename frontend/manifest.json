@@ -1,0 +1,19 @@
+{
+  "name": "Speed Test — Internet Speed Tester",
+  "short_name": "Speed Test",
+  "description": "Test your real download speed, upload speed, ping, and jitter with Cloudflare edge endpoints and a network dead-zone map.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#141526",
+  "theme_color": "#141526",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

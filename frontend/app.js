@@ -964,6 +964,7 @@ async function startSpeedTest() {
   el.downloadValue.textContent = "—";
   el.uploadValue.textContent = "—";
   el.completeActions.hidden = true;
+  hideShareActions();
   state.downloadSamples = [];
   state.uploadSamples = [];
   setGaugeTarget(0);
@@ -1000,6 +1001,7 @@ async function startSpeedTest() {
     el.goBtnText.textContent = "TEST AGAIN";
     el.completeActions.hidden = false;
     el.openPinFromMapBtn.disabled = false;
+    showShareActions({ download, upload, ping, jitter });
     el.metaServerStatus.textContent = "Edge ready";
     el.metaServerStatus.className = "meta-sub is-online";
   } catch (err) {
@@ -1110,8 +1112,8 @@ function renderHistory() {
         <td>${escapeHtml(r.isp || "Local Network")}</td>
         <td class="num">${formatMs(r.ping)} ms</td>
         <td class="num">${formatMs(r.jitter)} ms</td>
-        <td class="num" style="color:#6afff3">${formatSpeed(r.download)} ${state.unit}</td>
-        <td class="num" style="color:#bf71ff">${formatSpeed(r.upload)} ${state.unit}</td>
+        <td class="num" style="color:var(--teal)">${formatSpeed(r.download)} ${state.unit}</td>
+        <td class="num" style="color:var(--violet)">${formatSpeed(r.upload)} ${state.unit}</td>
       </tr>`
     )
     .join("");
@@ -1582,9 +1584,498 @@ function bindEvents() {
   window.addEventListener("orientationchange", handleViewportChange);
 }
 
+function initFooterAndInfoModal() {
+  const modal = document.getElementById("infoModal");
+  const titleEl = document.getElementById("infoModalTitle");
+  const bodyEl = document.getElementById("infoModalBody");
+  const closeBtn = document.getElementById("closeInfoModalBtn");
+  const doneBtn = document.getElementById("doneInfoModalBtn");
+  const actionBtn = document.getElementById("infoModalActionBtn");
+  const edgeBtn = document.getElementById("footerEdgeBtn");
+
+  if (!modal || !titleEl || !bodyEl) return;
+
+  const getStatusContent = () => {
+    const statusText = el.metaServerStatus ? el.metaServerStatus.textContent : "Unknown";
+    const isOffline = el.metaServerStatus && el.metaServerStatus.classList.contains("is-offline");
+    return `
+      <p>Speed tests connect directly from your browser to Cloudflare's global edge endpoints.</p>
+      <div class="info-status-row">
+        <span>Cloudflare Edge Network</span>
+        <span class="info-status-badge${isOffline ? " is-offline" : ""}">${escapeHtml(statusText)}</span>
+      </div>
+      <div class="info-status-row">
+        <span>Download Endpoint</span>
+        <span class="mono">speed.cloudflare.com/__down</span>
+      </div>
+      <div class="info-status-row">
+        <span>Upload Endpoint</span>
+        <span class="mono">speed.cloudflare.com/__up</span>
+      </div>
+    `;
+  };
+
+  const modalCopy = {
+    accuracy: {
+      title: "How Accuracy Works",
+      html: `
+        <p>This app uses a multi-stream methodology modeled after Speedtest.net to saturate your real connection instead of a single throttled socket.</p>
+        <ul>
+          <li><strong>Ping &amp; Jitter:</strong> 7 sequential probes to Cloudflare edge. The first 2 warm-up requests are discarded; median RTT gives Ping and average consecutive delta gives Jitter.</li>
+          <li><strong>Download (4 Parallel Streams):</strong> 4 concurrent <code>ReadableStream</code> downloads run for 8 seconds. The first 1,000 ms TCP slow-start window is ignored before computing final Mbps.</li>
+          <li><strong>Upload (3 Parallel Streams):</strong> 3 concurrent XHR uploads send a pre-generated 4 MB random incompressible blob for 7.5 seconds, ignoring the first 1,000 ms warm-up.</li>
+          <li><strong>Smooth Display:</strong> Live gauge updates run every ~150 ms using an exponential moving average (<code>prev * 0.7 + instant * 0.3</code>).</li>
+        </ul>
+      `,
+    },
+    privacy: {
+      title: "Privacy Policy",
+      html: `
+        <p><strong>No personal tracking:</strong> This app does not use analytics trackers, advertising scripts, or tracking cookies.</p>
+        <p><strong>Direct edge tests:</strong> Speed test traffic goes directly between your browser and Cloudflare's edge endpoints (<code>speed.cloudflare.com</code>).</p>
+        <p><strong>Local storage only:</strong> Your test history and local dead-zone pins are stored only in your browser's <code>localStorage</code> unless you configure your own Firebase Cloud Firestore database.</p>
+        <p><strong>Optional location:</strong> Geolocation is only requested when you tap "My Location" or "Use GPS" to center or pin the Network Dead-Zone Map.</p>
+      `,
+    },
+    terms: {
+      title: "Terms of Use",
+      html: `
+        <p>Speed Test is provided as-is for informational network diagnostics. Measured speeds vary based on device hardware, Wi-Fi interference, ISP routing, and network congestion.</p>
+        <p>Do not submit inaccurate or misleading entries if you connect a shared map database.</p>
+      `,
+    },
+  };
+
+  const openModal = (key) => {
+    if (key === "status") {
+      titleEl.textContent = "Network Status";
+      bodyEl.innerHTML = getStatusContent();
+      actionBtn.hidden = false;
+    } else if (modalCopy[key]) {
+      titleEl.textContent = modalCopy[key].title;
+      bodyEl.innerHTML = modalCopy[key].html;
+      actionBtn.hidden = true;
+    } else {
+      return;
+    }
+    modal.hidden = false;
+  };
+
+  const closeModal = () => {
+    modal.hidden = true;
+  };
+
+  document.querySelectorAll("[data-footer-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      showView(btn.dataset.footerView);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  });
+
+  if (edgeBtn) {
+    edgeBtn.addEventListener("click", () => {
+      showView("test");
+      setTimeout(() => {
+        if (el.metaServer) {
+          el.metaServer.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, 60);
+    });
+  }
+
+  document.querySelectorAll("[data-info-modal]").forEach((btn) => {
+    btn.addEventListener("click", () => openModal(btn.dataset.infoModal));
+  });
+
+  closeBtn.addEventListener("click", closeModal);
+  doneBtn.addEventListener("click", closeModal);
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal();
+  });
+  actionBtn.addEventListener("click", async () => {
+    actionBtn.disabled = true;
+    actionBtn.textContent = "Checking…";
+    await checkServerStatus();
+    bodyEl.innerHTML = getStatusContent();
+    actionBtn.disabled = false;
+    actionBtn.textContent = "Recheck Status";
+  });
+
+  // Dedicated Privacy Policy modal (#privacy-modal)
+  const privacyModal = document.getElementById("privacy-modal");
+  const privacyCloseBtn = document.getElementById("closePrivacyModalBtn");
+  const privacyDoneBtn = document.getElementById("donePrivacyModalBtn");
+
+  if (privacyModal) {
+    const openPrivacyModal = (event) => {
+      if (event) event.preventDefault();
+      privacyModal.hidden = false;
+      if (privacyCloseBtn) privacyCloseBtn.focus();
+    };
+
+    const closePrivacyModal = () => {
+      privacyModal.hidden = true;
+    };
+
+    document.querySelectorAll("[data-open-privacy]").forEach((trigger) => {
+      trigger.addEventListener("click", openPrivacyModal);
+    });
+
+    if (privacyCloseBtn) privacyCloseBtn.addEventListener("click", closePrivacyModal);
+    if (privacyDoneBtn) privacyDoneBtn.addEventListener("click", closePrivacyModal);
+
+    privacyModal.addEventListener("click", (event) => {
+      if (event.target === privacyModal) closePrivacyModal();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (!privacyModal.hidden) {
+        closePrivacyModal();
+      } else if (!modal.hidden) {
+        closeModal();
+      }
+    });
+  }
+}
+
+function initThemeToggle() {
+  const THEME_KEY = "speedtest_theme";
+  const toggleBtn = document.getElementById("themeToggleBtn");
+  const optionBtns = Array.from(document.querySelectorAll("[data-theme-option]"));
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+  const getSavedTheme = () => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      return saved === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  };
+
+  const applyTheme = (theme) => {
+    const next = theme === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    if (themeMeta) {
+      themeMeta.setAttribute("content", next === "light" ? "#f4f6fa" : "#141526");
+    }
+
+    if (toggleBtn) {
+      const label = next === "light" ? "Switch to Dark Mode" : "Switch to Light Mode";
+      toggleBtn.setAttribute("aria-label", label);
+      toggleBtn.setAttribute("title", label);
+    }
+
+    optionBtns.forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.themeOption === next);
+    });
+  };
+
+  applyTheme(getSavedTheme());
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      applyTheme(current === "light" ? "dark" : "light");
+    });
+  }
+
+  optionBtns.forEach((btn) => {
+    btn.addEventListener("click", () => applyTheme(btn.dataset.themeOption));
+  });
+}
+
+let latestShareResult = null;
+let copyResetTimer = null;
+
+function showShareActions({ download, upload, ping, jitter }) {
+  latestShareResult = {
+    download: Number(download) || 0,
+    upload: Number(upload) || 0,
+    ping: Number(ping) || 0,
+    jitter: Number(jitter) || 0,
+    timestamp: Date.now(),
+  };
+  const container = document.getElementById("share-actions");
+  if (container) {
+    container.style.display = "flex";
+  }
+}
+
+function hideShareActions() {
+  const container = document.getElementById("share-actions");
+  if (container) {
+    container.style.display = "none";
+  }
+}
+
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function generateShareCardPng(result) {
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  const palette = isLight
+    ? {
+        bg: "#f4f6fa",
+        surface: "#ffffff",
+        border: "#d5dce8",
+        text: "#111827",
+        muted: "#526077",
+        accent: "#0088cc",
+        upload: "#7c3aed",
+        amber: "#b45309",
+      }
+    : {
+        bg: "#141526",
+        surface: "#1c1e33",
+        border: "#282b47",
+        text: "#ffffff",
+        muted: "#8f95b2",
+        accent: "#1cbfff",
+        upload: "#bf71ff",
+        amber: "#f5c451",
+      };
+
+  const width = 960;
+  const height = 540;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  // Outer flat background
+  ctx.fillStyle = palette.bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle card frame
+  drawRoundedRect(ctx, 40, 38, width - 80, height - 76, 18);
+  ctx.fillStyle = palette.surface;
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = palette.border;
+  ctx.stroke();
+
+  // Header brand gauge icon (crisp vector arc + needle)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(102, 104, 15, (140 * Math.PI) / 180, (400 * Math.PI) / 180);
+  ctx.strokeStyle = palette.accent;
+  ctx.lineWidth = 3.5;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(102, 104);
+  ctx.lineTo(110.5, 95.5);
+  ctx.strokeStyle = palette.text;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(102, 104, 2.5, 0, Math.PI * 2);
+  ctx.fillStyle = palette.accent;
+  ctx.fill();
+  ctx.restore();
+
+  // Brand title
+  ctx.fillStyle = palette.text;
+  ctx.font = '700 22px "DM Sans", system-ui, -apple-system, sans-serif';
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("SPEED TEST", 130, 104);
+
+  // Formatted date/time (en-IN)
+  const formattedTime = new Date(result.timestamp || Date.now()).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  ctx.fillStyle = palette.muted;
+  ctx.font = '500 15px "DM Sans", system-ui, -apple-system, sans-serif';
+  ctx.textAlign = "right";
+  ctx.fillText(formattedTime, width - 82, 104);
+
+  // Header hairline divider
+  ctx.strokeStyle = palette.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(82, 146);
+  ctx.lineTo(width - 82, 146);
+  ctx.stroke();
+
+  // Primary row: DOWNLOAD & UPLOAD
+  const primaryCards = [
+    {
+      label: "DOWNLOAD",
+      value: result.download.toFixed(2),
+      unit: "Mbps",
+      color: palette.accent,
+      x: 82,
+    },
+    {
+      label: "UPLOAD",
+      value: result.upload.toFixed(2),
+      unit: "Mbps",
+      color: palette.upload,
+      x: 496,
+    },
+  ];
+
+  primaryCards.forEach((item) => {
+    drawRoundedRect(ctx, item.x, 174, 382, 140, 12);
+    ctx.fillStyle = palette.bg;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = palette.border;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = item.color;
+    ctx.font = '700 14px "DM Sans", system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.label, item.x + 28, 212);
+
+    ctx.fillStyle = palette.text;
+    ctx.font = '700 58px "DM Sans", system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.value, item.x + 28, 268);
+
+    const valWidth = ctx.measureText(item.value).width;
+    ctx.fillStyle = palette.muted;
+    ctx.font = '500 20px "DM Sans", system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.unit, item.x + 38 + valWidth, 276);
+  });
+
+  // Secondary row: PING & JITTER
+  const secondaryCards = [
+    {
+      label: "PING",
+      value: String(Math.round(result.ping)),
+      unit: "ms",
+      color: palette.amber,
+      x: 82,
+    },
+    {
+      label: "JITTER",
+      value: String(Math.round(result.jitter)),
+      unit: "ms",
+      color: palette.muted,
+      x: 496,
+    },
+  ];
+
+  secondaryCards.forEach((item) => {
+    drawRoundedRect(ctx, item.x, 330, 382, 92, 12);
+    ctx.fillStyle = palette.bg;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = palette.border;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = item.color;
+    ctx.font = '700 13px "DM Sans", system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.label, item.x + 28, 376);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = palette.muted;
+    ctx.font = '500 17px "DM Sans", system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.unit, item.x + 354, 378);
+
+    const unitWidth = ctx.measureText(item.unit).width;
+    ctx.fillStyle = palette.text;
+    ctx.font = '700 34px "DM Sans", system-ui, -apple-system, sans-serif';
+    ctx.fillText(item.value, item.x + 344 - unitWidth, 376);
+  });
+
+  // Footer divider & watermark
+  ctx.strokeStyle = palette.border;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(82, 446);
+  ctx.lineTo(width - 82, 446);
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = palette.muted;
+  ctx.font = '500 14px "DM Sans", system-ui, -apple-system, sans-serif';
+  ctx.fillText("speed-test-frontend.vercel.app  •  Cloudflare Edge Network", width / 2, 474);
+
+  return canvas.toDataURL("image/png");
+}
+
+function initShareActions() {
+  const copyBtn = document.getElementById("copy-result-btn");
+  const downloadBtn = document.getElementById("download-card-btn");
+
+  if (copyBtn) {
+    const defaultLabel = copyBtn.textContent;
+    copyBtn.addEventListener("click", async () => {
+      if (!latestShareResult) return;
+      const summary = [
+        "Speed Test Result",
+        `Download: ${latestShareResult.download.toFixed(2)} Mbps`,
+        `Upload: ${latestShareResult.upload.toFixed(2)} Mbps`,
+        `Ping: ${Math.round(latestShareResult.ping)} ms`,
+        `Jitter: ${Math.round(latestShareResult.jitter)} ms`,
+        "Tested on: https://speed-test-frontend.vercel.app/",
+      ].join("\n");
+
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+          throw new Error("Clipboard unavailable");
+        }
+        await navigator.clipboard.writeText(summary);
+        copyBtn.textContent = "✅ Copied!";
+        if (copyResetTimer) clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          copyBtn.textContent = defaultLabel;
+        }, 2000);
+      } catch {
+        alert(summary);
+      }
+    });
+  }
+
+  if (downloadBtn) {
+    downloadBtn.addEventListener("click", () => {
+      if (!latestShareResult) return;
+      const dataUrl = generateShareCardPng(latestShareResult);
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `speed-test-${Date.now()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    });
+  }
+}
+
 function init() {
+  initThemeToggle();
   initGauge();
   bindEvents();
+  initShareActions();
+  initFooterAndInfoModal();
   checkServerStatus();
   if (window.NetPulseDB) {
     window.NetPulseDB.init().then(updateMapBadge);
@@ -1592,3 +2083,12 @@ function init() {
 }
 
 init();
+
+// Register Service Worker for PWA installability & offline app shell
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((err) => {
+      console.warn("[Speed Test] Service Worker registration failed:", err);
+    });
+  });
+}
