@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://speed-test-frontend.vercel.app/sitemap.xml
